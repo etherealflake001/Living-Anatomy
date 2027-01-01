@@ -1,46 +1,57 @@
 
-name: Unpack and Publish Living Anatomy
+name: Unpack Living Anatomy
 
 on:
   workflow_dispatch:
   push:
     paths:
       - 'living-anatomy-updated.zip'
-      - '.github/workflows/unpack.yml'
 
 permissions:
   contents: write
 
 jobs:
-  unpack-and-publish:
+  unpack:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      - name: Extract project ZIP
+      - name: Unzip project
         run: |
-          unzip -q living-anatomy-updated.zip -d temp
+          mkdir -p extracted
+          unzip -o living-anatomy-updated.zip -d extracted
+
+          echo "ZIP CONTENTS:"
+          find extracted -maxdepth 4 -type f | head -100
+
+      - name: Find and copy project files
+        run: |
+          PROJECT=$(find extracted -name package.json -not -path '*/node_modules/*' | head -1)
+
+          if [ -z "$PROJECT" ]; then
+            echo "ERROR: package.json was not found inside the ZIP."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT")
+
+          echo "Project found at: $PROJECT_DIR"
+
           rsync -a --delete \
             --exclude='.git/' \
             --exclude='.github/' \
-            temp/living-anatomy-work/living-anatomy/ ./
-          rm -rf temp
+            "$PROJECT_DIR/" ./
+
+          rm -rf extracted
           rm -f living-anatomy-updated.zip
 
-      - name: Commit extracted project to GitHub
+      - name: Save extracted files to GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
-
-          if git diff --cached --quiet; then
-            echo "No changes to commit."
-          else
-            git commit -m "Extract and update Living Anatomy project"
-            git push
-          fi
+          git commit -m "Unpack Living Anatomy project" || echo "No changes to commit"
+          git push
