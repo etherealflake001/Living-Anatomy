@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - 'living-anatomy-updated.zip'
+      - '.github/workflows/unpack.yml'
 
 permissions:
   contents: write
@@ -18,40 +19,75 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unzip project
+      - name: Extract project safely
+        shell: bash
         run: |
-          mkdir -p extracted
-          unzip -o living-anatomy-updated.zip -d extracted
+          set -e
 
-          echo "ZIP CONTENTS:"
-          find extracted -maxdepth 4 -type f | head -100
+          ZIP="$GITHUB_WORKSPACE/living-anatomy-updated.zip"
+          EXTRACT_DIR="$RUNNER_TEMP/living-anatomy-extracted"
 
-      - name: Find and copy project files
-        run: |
-          PROJECT=$(find extracted -name package.json -not -path '*/node_modules/*' | head -1)
+          if [ ! -f "$ZIP" ]; then
+            echo "ERROR: ZIP file not found."
+            exit 1
+          fi
+
+          mkdir -p "$EXTRACT_DIR"
+
+          echo "Extracting ZIP..."
+          unzip -q -o "$ZIP" -d "$EXTRACT_DIR"
+
+          echo "Searching for package.json..."
+
+          PROJECT=$(find "$EXTRACT_DIR" \
+            -name package.json \
+            -not -path '*/node_modules/*' \
+            -print -quit)
 
           if [ -z "$PROJECT" ]; then
-            echo "ERROR: package.json was not found inside the ZIP."
+            echo "ERROR: No package.json found."
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT")
 
-          echo "Project found at: $PROJECT_DIR"
+          echo "Project found: $PROJECT_DIR"
 
-          rsync -a --delete \
+          echo "Copying project files..."
+
+          rsync -a \
             --exclude='.git/' \
             --exclude='.github/' \
-            "$PROJECT_DIR/" ./
+            "$PROJECT_DIR/" "$GITHUB_WORKSPACE/"
 
-          rm -rf extracted
-          rm -f living-anatomy-updated.zip
+          echo "Removing ZIP..."
+          rm -f "$ZIP"
 
-      - name: Save extracted files to GitHub
+          echo "Cleaning temporary extraction..."
+          rm -rf "$EXTRACT_DIR"
+
+          echo "PROJECT EXTRACTION SUCCESSFUL."
+
+      - name: Commit extracted files to GitHub
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add -A
-          git commit -m "Unpack Living Anatomy project" || echo "No changes to commit"
-          git push
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Successfully unpack Living Anatomy project"
+            git push origin HEAD
+          fi
+
+      - name: Confirm project files
+        run: |
+          echo "Checking extracted project..."
+          ls -la
+          test -f package.json
+          test -d app
+          test -d components
+          test -d public
+          echo "All essential project files are present."
