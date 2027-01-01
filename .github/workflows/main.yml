@@ -1,5 +1,5 @@
 
-name: Unpack and Build Living Anatomy
+name: Unpack and Publish Living Anatomy
 
 on:
   workflow_dispatch:
@@ -9,31 +9,38 @@ on:
       - '.github/workflows/unpack.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  unpack-and-build:
+  unpack-and-publish:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Unpack project ZIP
-        run: |
-          mkdir -p temp
-          unzip -q living-anatomy-updated.zip -d temp
-          cp -a temp/living-anatomy-work/living-anatomy/. .
-          rm -rf temp
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
+          fetch-depth: 0
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Extract project ZIP
+        run: |
+          unzip -q living-anatomy-updated.zip -d temp
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            temp/living-anatomy-work/living-anatomy/ ./
+          rm -rf temp
+          rm -f living-anatomy-updated.zip
 
-      - name: Build project
-        run: npm run build
+      - name: Commit extracted project to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Extract and update Living Anatomy project"
+            git push
+          fi
