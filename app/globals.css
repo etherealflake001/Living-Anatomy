@@ -1,0 +1,4 @@
+@import "tailwindcss";
+body{background:#0c1013;color:#dce6ea;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif}
+button,.btn{border:1px solid #26333a;padding:.55rem .9rem;border-radius:6px;font-size:.875rem;cursor:pointer}
+button[aria-pressed=true]{border-color:#6fd3e0;color:#6fd3e0}
