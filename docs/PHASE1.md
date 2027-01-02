@@ -10,7 +10,4 @@
 
 **Limitations:** no true internal positioning; weak depth from one camera; phone frame rate; speech recognition varies by browser (iOS is patchy); large assets need splitting.
 
-**Status**
-- Built: camera start/stop/switch, hand and face landmarks, local GLB loading, rotate/zoom/pan, select, hide, isolate, reset.
-- Not built: anatomy assets, overlays, layers, information panel, body pose, calibration, gestures, voice, shortcuts, asset inventory.
-- Not tested: camera and model loading on a real device.
+**Status:** X-ray skull (moving jaw) and hand bones follow tracking. public/anatomy.json is BodyParts3D geometry, simplified and re-posed, CC BY-SA 2.1 Japan; built by docs/build-anatomy.py. Alignment is approximate. Not tested on a real camera. Not built: other systems, body pose, gestures, voice.
