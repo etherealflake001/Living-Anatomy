@@ -29,7 +29,7 @@ export async function createXray(canvas: HTMLCanvasElement) {
   let W = 0, H = 0;
 
   return {
-    draw(w: number, h: number, faces: P[][], marks: P[][], labels: string[]) {
+    draw(w: number, h: number, faces: P[][], marks: P[][], labels: string[], boxes: { x: number; y: number; w: number; h: number }[]) {
       if (w !== W || h !== H) { W = w; H = h; renderer.setSize(w, h, false); camera.right = w; camera.top = h; camera.updateProjectionMatrix(); }
       const at = (p: P) => new THREE.Vector3(p.x * w, h - p.y * h, -p.z * w);
       scene.children.forEach(c => (c.visible = false));
@@ -63,7 +63,9 @@ export async function createXray(canvas: HTMLCanvasElement) {
           s.visible = true;
         });
       });
-      renderer.render(scene, camera);
+      renderer.setScissorTest(false); renderer.clear();
+      renderer.autoClear = false; renderer.setScissorTest(true);
+      boxes.forEach(b => { renderer.setScissor(b.x, h - b.y - b.h, b.w, b.h); renderer.render(scene, camera); });
     },
     dispose() { scene.children.forEach(c => (c as THREE.Mesh).geometry.dispose()); renderer.dispose(); },
   };

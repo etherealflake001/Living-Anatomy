@@ -4,14 +4,14 @@ import { FilesetResolver, HandLandmarker, FaceLandmarker } from '@mediapipe/task
 import { createXray } from './xray';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm';
+type Box = { x: number; y: number; w: number; h: number };
 const MODELS = 'https://storage.googleapis.com/mediapipe-models';
 
 export default function Studio() {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const bone = useRef<HTMLCanvasElement>(null);
-  const dots = useRef(false);
-  const lines = useRef<{ x: number; y: number }[][]>([]);
+  const lines = useRef<Box[]>([]);
   const [on, setOn] = useState(false);
   const [front, setFront] = useState(true);
   const [status, setStatus] = useState('Video stays on your device and is never recorded.');
@@ -19,7 +19,8 @@ export default function Studio() {
   useEffect(() => {
     if (!on) return;
     let stop = false, raf = 0, last = -1;
-    const pen: ({ x: number; y: number }[] | null)[] = [null, null];
+    const held = [false, false];
+    let start: { x: number; y: number } | null = null, draft: Box | null = null;
     lines.current = [];
     let stream: MediaStream | undefined, hand: HandLandmarker | undefined, face: FaceLandmarker | undefined;
     let xray: Awaited<ReturnType<typeof createXray>> | undefined;
@@ -45,32 +46,37 @@ export default function Studio() {
             const hands = found.landmarks;
             const faces = face!.detectForVideo(v, now).faceLandmarks;
             const g = c.getContext('2d')!; g.strokeStyle = g.fillStyle = '#cfe0ff'; g.lineWidth = 2;
-            // X-ray windows: dim each tracked region and mark its corners
-            [...faces, ...hands].forEach(m => {
-              const xs = m.map(p => p.x * c.width), ys = m.map(p => p.y * c.height);
-              const pad = (Math.max(...xs) - Math.min(...xs)) * 0.18;
-              const l = Math.min(...xs) - pad, r = Math.max(...xs) + pad, t = Math.min(...ys) - pad * (m.length > 21 ? 3 : 1), b = Math.max(...ys) + pad;
-              g.fillStyle = 'rgba(8,10,24,.55)'; g.fillRect(l, t, r - l, b - t);
-              ([[l, t, 1, 1], [r, t, -1, 1], [l, b, 1, -1], [r, b, -1, -1]]).forEach(([x, y, dx, dy]) => { g.beginPath(); g.moveTo(x + dx * 16, y); g.lineTo(x, y); g.lineTo(x, y + dy * 16); g.stroke(); });
-            });
-            xray!.draw(c.width, c.height, faces, hands, found.handedness.map(h => h[0].categoryName));
-            // Pinch to draw: thumb tip (4) touching index tip (8)
+            // Pinch and drag to make a square; anatomy shows only inside squares
+            const pins: { x: number; y: number }[] = [];
             for (let k = 0; k < 2; k++) {
               const m = hands[k];
-              if (!m) { pen[k] = null; continue; }
+              if (!m) { held[k] = false; continue; }
               const d = (a: number, b: number) => Math.hypot((m[a].x - m[b].x) * c.width, (m[a].y - m[b].y) * c.height);
-              if (d(4, 8) < d(0, 5) * (pen[k] ? 0.4 : 0.25)) {
-                const pt = { x: (m[4].x + m[8].x) / 2 * c.width, y: (m[4].y + m[8].y) / 2 * c.height };
-                if (!pen[k] || !lines.current.includes(pen[k]!)) lines.current.push((pen[k] = []));
-                pen[k]!.push(pt);
-              } else pen[k] = null;
+              held[k] = d(4, 8) < d(0, 5) * (held[k] ? 0.45 : 0.28);
+              if (held[k]) pins.push({ x: (m[4].x + m[8].x) / 2 * c.width, y: (m[4].y + m[8].y) / 2 * c.height });
             }
-            g.save(); g.strokeStyle = '#a9e8ff'; g.shadowColor = '#6fd3e0'; g.shadowBlur = 12; g.lineWidth = 4; g.lineCap = g.lineJoin = 'round';
-            lines.current.forEach(l => { g.beginPath(); g.moveTo(l[0].x, l[0].y); l.forEach(p => g.lineTo(p.x, p.y)); g.stroke(); });
+            if (pins.length) {
+              start ??= pins[0];
+              const a = pins.length > 1 ? pins[0] : start, b = pins.length > 1 ? pins[1] : pins[0];
+              draft = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+            } else {
+              if (draft && draft.w > 40 && draft.h > 40) lines.current.push(draft);
+              start = draft = null;
+            }
+            const boxes = draft ? [...lines.current, draft] : lines.current;
+            boxes.forEach(({ x, y, w, h }) => {
+              g.fillStyle = 'rgba(8,10,24,.55)'; g.fillRect(x, y, w, h);
+              g.strokeRect(x, y, w, h);
+            });
+            xray!.draw(c.width, c.height, faces, hands, found.handedness.map(h => h[0].categoryName), boxes);
+            // Small markers on the fingertips and wrist only
+            g.save(); g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.9)'; g.fillStyle = '#fff';
+            hands.forEach(m => [0, 4, 8, 12, 16, 20].forEach(n => {
+              const x = m[n].x * c.width, y = m[n].y * c.height;
+              g.strokeRect(x - 4, y - 4, 8, 8); g.fillRect(x - 1, y - 1, 2, 2);
+            }));
             g.restore();
-            g.fillStyle = '#6fd3e0';
-            if (dots.current) [...hands, ...faces].flat().forEach(p => { g.beginPath(); g.arc(p.x * c.width, p.y * c.height, 2, 0, 7); g.fill(); });
-            setStatus(`Tracking: ${hands.length} hand(s), ${faces.length} face(s)`);
+            setStatus(`Tracking: ${hands.length} hand(s), ${faces.length} face(s). Pinch and drag to draw a square.`);
           }
           raf = requestAnimationFrame(tick);
         };
@@ -94,9 +100,8 @@ export default function Studio() {
       <div className="absolute bottom-3 left-3 right-3 sm:right-auto flex flex-wrap gap-2 items-center bg-[#11181ce6] border border-[#26333a] rounded-lg p-2">
         <button onClick={() => { if (on) setStatus('Camera stopped.'); setOn(!on); }}>{on ? 'Stop camera' : 'Start camera'}</button>
         <button onClick={() => setFront(!front)}>Switch camera</button>
-        <button onClick={() => (dots.current = !dots.current)}>Tracking dots</button>
-        <button onClick={() => lines.current.pop()}>Undo line</button>
-        <button onClick={() => (lines.current = [])}>Clear lines</button>
+        <button onClick={() => lines.current.pop()}>Undo square</button>
+        <button onClick={() => (lines.current = [])}>Clear squares</button>
         <span role="status" className="text-sm w-full">{status}</span>
       </div>
     </section>
