@@ -42,13 +42,13 @@ jobs:
 
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: Could not find package.json inside the ZIP."
-            find /tmp/unpacked -maxdepth 3 -type f | head -n 50
             exit 1
           fi
 
           echo "Project found at: $PROJECT_DIR"
 
-          cp -a "$PROJECT_DIR"/. .
+          # Copy project files but preserve the GitHub Actions workflow
+          rsync -a --exclude='.github/' "$PROJECT_DIR"/ ./
 
           rm -f "${zips[0]}"
 
