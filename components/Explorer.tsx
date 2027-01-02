@@ -71,7 +71,7 @@ export default function Explorer() {
   return (
     <section className="relative flex-1 min-h-0">
       <div ref={host} className="absolute inset-0 overflow-hidden touch-none" />
-      <div className="absolute bottom-3 left-3 right-3 sm:right-auto flex flex-wrap items-center gap-2 bg-[#11181ce6] border border-[#26333a] rounded-lg p-2">
+      <div className="absolute bottom-3 left-3 right-3 sm:right-auto flex flex-wrap items-center gap-2 bg-[#08141f]/90 border border-[#294354] rounded-xl p-3 shadow-2xl backdrop-blur-xl">
         <label className="btn">Open model<input type="file" accept=".glb" hidden onChange={e => e.target.files?.[0] && api.current?.load(e.target.files[0])} /></label>
         <button onClick={() => api.current?.hide()}>Hide</button>
         <button onClick={() => api.current?.isolate()}>Isolate</button>

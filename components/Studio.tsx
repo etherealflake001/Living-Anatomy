@@ -97,7 +97,7 @@ export default function Studio() {
         <canvas ref={canvas} className="absolute inset-0 w-full h-full object-contain" />
         <canvas key={String(on) + front} ref={bone} className="absolute inset-0 w-full h-full object-contain" />
       </div>
-      <div className="absolute bottom-3 left-3 right-3 sm:right-auto flex flex-wrap gap-2 items-center bg-[#11181ce6] border border-[#26333a] rounded-lg p-2">
+      <div className="absolute bottom-3 left-3 right-3 sm:right-auto flex flex-wrap gap-2 items-center bg-[#08141f]/90 border border-[#294354] rounded-xl p-3 shadow-2xl backdrop-blur-xl">
         <button onClick={() => { if (on) setStatus('Camera stopped.'); setOn(!on); }}>{on ? 'Stop camera' : 'Start camera'}</button>
         <button onClick={() => setFront(!front)}>Switch camera</button>
         <button onClick={() => lines.current.pop()}>Undo square</button>
